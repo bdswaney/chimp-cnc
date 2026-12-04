@@ -19,8 +19,8 @@ this repository so far. Nothing here moves a machine yet.
 The controller is two programs, with an RS-232 line and one agreement
 between them.
 
-- **The console** runs on the PC. It reads G-code, plans the motion
-  and draws the operator's screen.
+- **The console** runs on the PC, a Tangent Rugged G v2. It reads
+  G-code, plans the motion and draws the operator's screen.
 - **The motion side** is a Pico 2. It drives the machine, and it is
   the part with deadlines: it works the protocol once a tick,
   allocating nothing, and its PIO makes the step pulses.
@@ -72,9 +72,6 @@ python3 design/motion/check.py
 - **The motion side**: the core on a Pico 2, with a back end that makes
   the steps in PIO, at the far end of an RS-232 line.
 - **The console**: G-code, planning and the operator's screen, in Adit.
-- **The image**: what the PC boots, built with Buildroot, with the
-  PREEMPT_RT kernel, the console and very little else.
-
-## Not yet decided
-
-- The PC it runs on.
+- **The image**: what the Tangent Rugged G v2 boots, built with
+  Buildroot, with the PREEMPT_RT kernel, the console and very little
+  else.
