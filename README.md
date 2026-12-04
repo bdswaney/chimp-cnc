@@ -5,8 +5,8 @@
 # Chimp CNC
 
 A CNC motion controller built from scratch: C++ from top to bottom, on
-a small Linux image with the PREEMPT_RT kernel, designed around one
-motion protocol.
+a small Linux image with the PREEMPT_RT kernel and a Raspberry Pi
+Pico 2 that makes the steps, designed around one motion protocol.
 
 ## Status
 
@@ -15,13 +15,14 @@ this repository so far. Nothing here moves a machine yet.
 
 ## The motion protocol
 
-The controller is two programs with one agreement between them.
+The controller is two programs, with an RS-232 line and one agreement
+between them.
 
-- **The console** reads G-code, plans the motion and draws the
-  operator's screen. Nothing in it has a hard deadline.
-- **The motion side** drives the machine. It is the part with
-  deadlines: one real-time thread, its memory locked, nothing
-  allocated while it runs.
+- **The console** runs on the PC. It reads G-code, plans the motion
+  and draws the operator's screen.
+- **The motion side** is a Pico 2. It drives the machine, and it is
+  the part with deadlines: it works the protocol once a tick,
+  allocating nothing, and its PIO makes the step pulses.
 
 The agreement is the motion protocol, and everything else is built
 outward from it. It is a railway. The console lays track ahead and
@@ -64,16 +65,14 @@ python3 design/motion/check.py
 ## The plan
 
 - **The motion core**: the protocol's arithmetic as a C++ library of
-  headers that allocates nothing and throws nothing, so that a
-  real-time thread and a microcontroller can both use it as it stands.
-- **The motion side**: the core on a PREEMPT_RT thread, with a back end
-  that makes the steps.
+  headers that allocates nothing and throws nothing, so that the Pico
+  and a simulator on the PC both use it as it stands.
+- **The motion side**: the core on a Pico 2, with a back end that makes
+  the steps in PIO, at the far end of an RS-232 line.
 - **The console**: G-code, planning and the operator's screen, in C++.
-- **The image**: built with Buildroot, with the PREEMPT_RT kernel and
-  very little else.
+- **The image**: what the PC boots, built with Buildroot, with the
+  PREEMPT_RT kernel, the console and very little else.
 
 ## Not yet decided
 
-- Where the step pulses are made: a microcontroller behind the
-  protocol, a Mesa card, or Linux itself.
 - The PC it runs on.

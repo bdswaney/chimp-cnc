@@ -72,14 +72,15 @@ alone.
 ## A driver
 
 Whatever makes a piece of hardware answer as part 2 says is a
-**driver**, and the link is its door. A microcontroller's is thin (the
-messages cross a serial line and the microcontroller does the rest). A
-Mesa card's would be a process that does part 2 itself and talks to
-its card each tick.
+**driver**, and the link is its door. The first is a Raspberry Pi
+Pico 2's, and it is thin: the messages cross an RS-232 line, and the
+Pico works part 2 and makes the steps with its PIO. A Mesa card's
+would be a process that does part 2 itself and talks to its card each
+tick.
 
 Part 2 is written once, as one **motion core**: a C++ library of
-headers that allocates nothing and throws nothing, so that a real-time
-thread and a microcontroller both use it as it stands. There is one
+headers that allocates nothing and throws nothing, so that the Pico
+and a process on the PC both use it as it stands. There is one
 implementation, not two compared. Every driver is that core and a back
 end of its own that makes the steps. The core with a back end that
 only counts is the simulator.
@@ -174,8 +175,8 @@ and "×" stand as they are.
 | A_MOST | 2^56 | the size of its change of speed is less than this |
 | J_MOST | 2^44 | the size of a piece's jerk is less than this |
 
-A **tick** is the motion side's own period, which it declares (§12):
-1000 µs, say.
+A **tick** is the motion side's own period, which it declares (§12);
+the Pico's is 1000 µs.
 
 ## 2. A curve's parts
 
@@ -520,8 +521,8 @@ rooms; what it measures.
 
 1. **The wire's load is not worked out.** A point of three joints is
    some 8 to 10 bytes and a timing piece some 8 to 12. What a second
-   of the worst program (one that is all corners) takes of a serial
-   line's 11,520 bytes a second, at 115,200 baud, is to be measured
+   of the worst program (one that is all corners) takes of the
+   RS-232 line's 11,520 bytes a second, at 115,200 baud, is to be measured
    against real programs.
 2. **RAMP, WINDOW and DEAD** have no values yet; they are the
    machine's, and come from its joints.
