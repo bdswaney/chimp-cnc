@@ -4,7 +4,8 @@
 
 # Chimp CNC
 
-A CNC motion controller built from scratch: C++ from top to bottom, on
+A CNC motion controller built from scratch: written in
+[Adit](https://github.com/bdswaney/adit) from top to bottom, on
 a small Linux image with the PREEMPT_RT kernel and a Raspberry Pi
 Pico 2 that makes the steps, designed around one motion protocol.
 
@@ -64,12 +65,13 @@ python3 design/motion/check.py
 
 ## The plan
 
-- **The motion core**: the protocol's arithmetic as a C++ library of
-  headers that allocates nothing and throws nothing, so that the Pico
-  and a simulator on the PC both use it as it stands.
+- **The motion core**: the protocol's arithmetic as an Adit module
+  marked `:rt`, which the compiler holds to allocating nothing,
+  waiting for nothing and never trapping. The Pico and a simulator on
+  the PC both use it as it stands.
 - **The motion side**: the core on a Pico 2, with a back end that makes
   the steps in PIO, at the far end of an RS-232 line.
-- **The console**: G-code, planning and the operator's screen, in C++.
+- **The console**: G-code, planning and the operator's screen, in Adit.
 - **The image**: what the PC boots, built with Buildroot, with the
   PREEMPT_RT kernel, the console and very little else.
 

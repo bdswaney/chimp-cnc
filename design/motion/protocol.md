@@ -9,11 +9,12 @@ seem to differ, part 2 is what a side is tested against, and part 1 is
 what part 2 is mended toward. Part 3 is what was chosen and why, and
 what is still open.
 
-Part 2 is written to be built in C++: its numbers are `std::int64_t`
-and its sums are given as C++. `check.py` beside this file works the
-same formulas in Python's whole numbers, which have no bound, and shows
-what part 2 says of them (how to run it is at its top). The motion
-core's tests hold it to what `check.py` gives.
+Part 2 is written to be built in
+[Adit](https://github.com/bdswaney/adit): its numbers are `i64` and
+its sums are given as Adit. `check.py` beside this file works the same
+formulas in Python's whole numbers, which have no bound, and shows what
+part 2 says of them (how to run it is at its top). The motion core is
+to be held to what `check.py` gives.
 
 ---
 
@@ -78,12 +79,12 @@ Pico works part 2 and makes the steps with its PIO. A Mesa card's
 would be a process that does part 2 itself and talks to its card each
 tick.
 
-Part 2 is written once, as one **motion core**: a C++ library of
-headers that allocates nothing and throws nothing, so that the Pico
-and a process on the PC both use it as it stands. There is one
-implementation, not two compared. Every driver is that core and a back
-end of its own that makes the steps. The core with a back end that
-only counts is the simulator.
+Part 2 is written once, as one **motion core** in Adit, marked `:rt`:
+the compiler holds it to allocating nothing, waiting for nothing and
+never trapping, so the Pico and a process on the PC both use it as it
+stands. There is one implementation, not two compared. Every driver is
+that core and a back end of its own that makes the steps. The core
+with a back end that only counts is the simulator.
 
 ## Hardware below, intelligence above
 
@@ -132,33 +133,30 @@ The fitter is any method; what is checked is what is sent.
 "Must" binds a side that claims this version. "The motion side" is a
 driver and what is behind it, as one.
 
-Every number is a whole number, and in C++ an `i64`
-(`std::int64_t`). In two things the protocol's arithmetic is not what
-C++ does unasked:
+Every number is a whole number, and in Adit an `i64`. In two things
+the protocol's arithmetic asks more than Adit gives unasked:
 
-- **"÷" is division rounded toward minus infinity**, `floor_div(a, b)`
-  below. C++'s `/` rounds toward zero, and gives another answer
+- **"÷" is division rounded toward minus infinity**, `floor-div`
+  below. Adit's `/` rounds toward zero, and gives another answer
   whenever the number divided is below 0 and does not divide evenly.
   Every divisor here is above 0.
-- **No step of a sum may leave 64 bits signed.** In C++ that is not a
-  wrong answer but undefined. A result said to fit 64 bits must be
-  reached with every step inside them, and the core's tests are built
-  to trap where one is not.
+- **No step of a sum may leave 64 bits signed.** In Adit each such
+  step is a check, which the compiler proves or the program tests as
+  it runs. The motion core is `:rt` and may not trap, so there every
+  one must be proved: a result said to fit 64 bits is reached with
+  every step shown to stay inside them.
 
-`>>` is "÷" by a power of two; since C++20 a signed number shifted
-right is just that.
+`>>` is "÷" by a power of two: Adit's `shr`, which keeps the sign.
 
-```cpp
-using i64 = std::int64_t;
-
-constexpr i64 floor_div(i64 a, i64 b) {      // b > 0
-    const i64 q = a / b;
-    return (a % b != 0 && a < 0) ? q - 1 : q;
-}
+```lisp
+(defn floor-div [(a i64) (b i64)] i64          ; b is above 0
+  (let [q (/ a b)]
+    (if (and (< a 0) (not= (rem a b) 0)) (- q 1) q)))
 ```
 
-The sums below are C++ with the text's names. In the text itself "÷"
-and "×" stand as they are.
+The sums below are Adit. A name in capitals is a constant there, so
+what the text calls P0, A or K is `p0`, `a` or `k` in them. In the
+text itself "÷" and "×" stand as they are.
 
 ## 1. Numbers
 
@@ -168,12 +166,12 @@ and "×" stand as they are.
 | S | 24 | bits of a piece's fraction the shape uses |
 | FBITS | 48 | bits of the progress's fraction |
 | R | 65536 | the full rate |
-| N_MOST | 1024 | most instants in one timing piece |
-| D_MOST | 2^26 | two neighbouring control points differ, on any joint, by less than this (in FINE) |
-| P_MOST | 2^55 | a control point's size is less than this (in FINE) |
-| V_MOST | 2^58 | the progress's speed is less than this |
-| A_MOST | 2^56 | the size of its change of speed is less than this |
-| J_MOST | 2^44 | the size of a piece's jerk is less than this |
+| N-MOST | 1024 | most instants in one timing piece |
+| D-MOST | 2^26 | two neighbouring control points differ, on any joint, by less than this (in FINE) |
+| P-MOST | 2^55 | a control point's size is less than this (in FINE) |
+| V-MOST | 2^58 | the progress's speed is less than this |
+| A-MOST | 2^56 | the size of its change of speed is less than this |
+| J-MOST | 2^44 | the size of a piece's jerk is less than this |
 
 A **tick** is the motion side's own period, which it declares (§12);
 the Pico's is 1000 µs.
@@ -187,7 +185,7 @@ A curve has a number, guards of its own (§8), **points** numbered from
   of the console's, the program's line).
 - With n points a curve has n − 3 **pieces**, numbered from 0; piece k
   rests on points k to k + 3. n is at least 4.
-- A timing piece is a count of instants N (1 to N_MOST) and a jerk J.
+- A timing piece is a count of instants N (1 to N-MOST) and a jerk J.
 - A curve is **ended** when the console has said how many points and
   timing pieces it has (End, §11).
 
@@ -196,20 +194,19 @@ A curve has a number, guards of its own (§8), **points** numbered from
 The place of one joint in piece k at fraction σ (`sigma`, 0 to 2^S,
 both included), its points' places on that joint being P0, P1, P2, P3:
 
-```cpp
-constexpr i64 place(i64 P0, i64 P1, i64 P2, i64 P3, i64 sigma) {
-    const i64 d1 = P1 - P0;
-    const i64 d2 = P2 - P1;
-    const i64 d3 = P3 - P2;
-    const i64 c1 = 3 * (d1 + d2);
-    const i64 c2 = 3 * (d2 - d1);
-    const i64 c3 = d3 - 2 * d2 + d1;
-    i64 h = (c3 * sigma) >> S;
-    h = ((h + c2) * sigma) >> S;
-    h = ((h + c1) * sigma) >> S;
-    h += d2 - d1;
-    return P1 + floor_div(h + 3, 6);
-}
+```lisp
+(defn place [(p0 i64) (p1 i64) (p2 i64) (p3 i64) (sigma i64)] i64
+  (let [d1 (- p1 p0)
+        d2 (- p2 p1)
+        d3 (- p3 p2)
+        c1 (* 3 (+ d1 d2))
+        c2 (* 3 (- d2 d1))
+        c3 (+ (- d3 (* 2 d2)) d1)
+        h  (shr (* c3 sigma) S)
+        h  (shr (* (+ h c2) sigma) S)
+        h  (shr (* (+ h c1) sigma) S)
+        h  (+ h (- d2 d1))]
+    (+ p1 (floor-div (+ h 3) 6))))
 ```
 
 This is the uniform cubic B-spline, (P0 + 4·P1 + P2) ÷ 6 at σ = 0. It
@@ -218,7 +215,7 @@ at σ = 0 to the bit; that three points alike pin the curve to that
 place; that points evenly spaced on a line give the line to within one
 FINE; and that the rounding is under one FINE.
 
-A point is refused (§11) if it breaks D_MOST or P_MOST.
+A point is refused (§11) if it breaks D-MOST or P-MOST.
 
 ## 4. Timing
 
@@ -226,12 +223,12 @@ The timing's state is a progress (a piece's number K and a fraction F,
 0 ≤ F < 2^FBITS), a speed V and a change of speed A. At a curve's
 start all are 0. One **instant** of a piece whose jerk is J:
 
-```cpp
-A += J;
-V += A;
-F += V;
-K += F >> FBITS;
-F &= (i64{1} << FBITS) - 1;      // F mod 2^FBITS; F is never below 0
+```lisp
+(+= a j)
+(+= v a)
+(+= f v)
+(+= k (shr f FBITS))
+(set! f (bit-and f (- (shl 1 FBITS) 1)))    ; f mod 2^FBITS
 ```
 
 So the progress's place, speed and change of speed carry from piece to
@@ -240,7 +237,7 @@ piece by construction, and a piece says only its jerk.
 When it takes a timing piece the motion side must work out the state
 at that piece's end, from the end of the piece before (by the
 recurrence, or any way that gives the same numbers), and must refuse
-the piece if at any instant V < 0, V ≥ V_MOST, |A| ≥ A_MOST, or if the
+the piece if at any instant V < 0, V ≥ V-MOST, |A| ≥ A-MOST, or if the
 end it reaches is not the check the piece carries (§11).
 
 A timing piece is **usable** when every piece before it is, and the
@@ -258,12 +255,11 @@ held.
 Settings (Configure): RAMP (1 to R) and WINDOW (0 to 6). The state is
 LIN (0 to R), and the last 2^WINDOW values of LIN (all 0 at Configure).
 
-```cpp
-// What the clock still spends while LIN falls from x to nothing.
-constexpr i64 decel(i64 x) {
-    const i64 k = floor_div(x, RAMP);
-    return k * x - floor_div(RAMP * k * (k + 1), 2);
-}
+```lisp
+;; What the clock still spends while LIN falls from x to nothing.
+(defn decel [(x i64) (ramp i64)] i64
+  (let [k (floor-div x ramp)]
+    (- (* k x) (floor-div (* ramp k (+ k 1)) 2))))
 ```
 
 need(x, w), for a window w, is the sum of w's values and decel(x).
@@ -442,7 +438,7 @@ heartbeat. Ended is said again until answered.
 
 Reasons to refuse: 1 version; 2 definitions; 3 not configured; 4
 locked; 5 not at rest; 6 no room; 7 out of order; 8 no such curve; 9 a
-number out of bounds (D_MOST and the rest); 10 the timing runs back;
+number out of bounds (D-MOST and the rest); 10 the timing runs back;
 11 the timing's check; 12 not at rest at the end; 13 too late (Cut);
 14 the cause is still there (Reset); 15 no such joint, input or
 output.
@@ -489,8 +485,8 @@ rooms; what it measures.
 - A curve's stop is planned by the console's timing with the buffer's
   rule beneath it; arcs are near and not exact; motion tied to the
   spindle is not in this version; a hold stays on the motion side.
-- One implementation of the motion side, in C++, held by its tests to
-  `check.py`.
+- One implementation of the motion side, in Adit: its sums proved to
+  stay inside 64 bits, and its tests holding it to `check.py`.
 
 ## Chosen, and why
 
@@ -537,10 +533,8 @@ rooms; what it measures.
 6. **`check.py` is not the motion core.** It shows the shape's
    rounding and joins, the timing's sums, and that the clock never
    passes its budget over 3000 runs, with every number inside 64 bits.
-   The core's arithmetic (§3 to §5 and §7) is written in C++ with
-   these as its tests. Guards, curves one after another, the lock and
-   the messages (§8 to §12) are not yet, and writing them will find
-   what this text leaves unsaid.
+   The core is to be written in Adit with these as its first tests,
+   and writing it will find what this text leaves unsaid.
 7. **The frame's bytes**: the width of the length and of the number in
    sequence, which check sum, and what the definitions' number is
    taken over. They wait on how the two sides are joined.
